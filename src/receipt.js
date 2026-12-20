@@ -17,6 +17,11 @@ export function keccakHex(text) {
   return toHex(keccak_256(new TextEncoder().encode(text)));
 }
 
+/** keccak256 of raw bytes (a Uint8Array), as 0x-prefixed hex. */
+export function keccakBytesHex(bytes) {
+  return toHex(keccak_256(bytes));
+}
+
 export function normalizeSource(source) {
   return source.replace(/\r\n?/g, '\n');
 }

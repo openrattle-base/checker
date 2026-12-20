@@ -212,3 +212,65 @@ export function check(source, options = {}) {
     : 'pass';
   return { verdict, functions, params };
 }
+
+/** The functions a source defines, with what a caller needs to try them: parameters, types, contract names. */
+export function signatures(source) {
+  let program;
+  try { program = parse(source); } catch (e) { if (e instanceof SyntaxError_) return []; throw e; }
+  return program.fns.map((fn) => ({
+    name: fn.name,
+    params: fn.params.map((p) => ({ name: p.name, ty: p.ty, range: p.ty === 'bool' ? null : INT_TYPES[p.ty].map(String) })),
+    ret: fn.ret,
+    requires: fn.requires.map((c) => ({ name: c.name || null, line: c.line })),
+    ensures: fn.ensures.map((c) => ({ name: c.name || null, line: c.line })),
+  }));
+}
+
+/**
+ * Run one function on one set of inputs and say what happened to each contract.
+ * `inputs` maps parameter names to decimal strings (or booleans). Returns
+ * `{ status, result?, message?, requires: [{name, line, ok}], ensures: [{name, line, ok}] }` where status is
+ * 'ok' | 'rejected' (a requires is false) | 'panic' | 'fuel' | 'violation' | 'error'.
+ */
+export function tryCall(source, fnName, inputs, options = {}) {
+  const fuel = options.fuel ?? DEFAULTS.fuel;
+  const bad = (message) => ({ status: 'error', message, requires: [], ensures: [] });
+  let program;
+  try { program = parse(source); } catch (e) { if (e instanceof SyntaxError_) return bad(e.message); throw e; }
+  const fn = program.fns.find((f) => f.name === fnName);
+  if (!fn) return bad(`no function named ${fnName}`);
+  const args = [];
+  for (const p of fn.params) {
+    const raw = inputs?.[p.name];
+    if (p.ty === 'bool') { args.push(toValue(raw === true || raw === 'true', 'bool')); continue; }
+    let v;
+    try { v = BigInt(String(raw ?? '').trim().replace(/_/g, '')); } catch { return bad(`${p.name} needs a whole number`); }
+    if (String(raw ?? '').trim() === '') return bad(`${p.name} needs a whole number`);
+    const [lo, hi] = INT_TYPES[p.ty];
+    if (v < lo || v > hi) return bad(`${p.name} is a ${p.ty}: it must be between ${lo} and ${hi}`);
+    args.push(toValue(v, p.ty));
+  }
+  const interp = new Interpreter(program, { fuel });
+  const out = { status: 'ok', requires: [], ensures: [] };
+  try {
+    for (const clause of fn.requires) {
+      interp.resetFuel();
+      out.requires.push({ name: clause.name || null, line: clause.line, ok: interp.holds(fn, clause, args) });
+    }
+    if (out.requires.some((r) => !r.ok)) { out.status = 'rejected'; return out; }
+    interp.resetFuel();
+    const result = interp.call(fn, args);
+    out.result = formatValue(result);
+    for (const clause of fn.ensures) {
+      interp.resetFuel();
+      out.ensures.push({ name: clause.name || null, line: clause.line, ok: interp.holds(fn, clause, args, result) });
+    }
+  } catch (e) {
+    if (e instanceof Panic) { out.status = 'panic'; out.message = e.message; }
+    else if (e instanceof OutOfFuel) { out.status = 'fuel'; out.message = `did not finish within ${fuel} steps`; }
+    else if (e instanceof Violation) { out.status = 'violation'; out.message = e.message; }
+    else if (e instanceof CheckError || e instanceof RangeError) { out.status = 'error'; out.message = e.message; }
+    else throw e;
+  }
+  return out;
+}

@@ -137,3 +137,23 @@ test('onchainArgs maps a receipt to the registry call', () => {
 test('canonicalJson sorts keys at every depth', () => {
   assert.equal(canonicalJson({ b: 1, a: [{ d: 1, c: 2 }] }), '{"a":[{"c":2,"d":1}],"b":1}');
 });
+
+test('signatures and tryCall let a caller run one input and see each contract', async () => {
+  const { signatures, tryCall } = await import('../src/index.js');
+  const src = '#[total]\npub fn inc(x: u8) -> u8\n    requires small { x < 200 }\n    ensures bigger { result > x }\n    ensures wrong { result == x }\n{\n    x + 1\n}\n';
+  const [sig] = signatures(src);
+  assert.equal(sig.name, 'inc');
+  assert.deepEqual(sig.params, [{ name: 'x', ty: 'u8', range: ['0', '255'] }]);
+  assert.deepEqual(sig.ensures.map((e) => e.name), ['bigger', 'wrong']);
+  const ok = tryCall(src, 'inc', { x: '41' });
+  assert.equal(ok.status, 'ok');
+  assert.equal(ok.result, '42');
+  assert.deepEqual(ok.ensures.map((e) => e.ok), [true, false]);
+  assert.equal(tryCall(src, 'inc', { x: '250' }).status, 'rejected');
+  assert.equal(tryCall(src, 'inc', { x: '999' }).status, 'error');
+  assert.equal(tryCall(src, 'inc', { x: 'abc' }).status, 'error');
+  assert.equal(tryCall(src, 'nope', {}).status, 'error');
+  const panics = tryCall('pub fn p(x: u8) -> u8 { x + 1 }', 'p', { x: '255' });
+  assert.equal(panics.status, 'panic');
+  assert.match(panics.message, /overflow/);
+});

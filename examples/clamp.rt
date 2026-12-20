@@ -1,0 +1,9 @@
+// Clamp a value into [lo, hi]. Every caller has to show lo <= hi.
+#[total]
+pub fn clamp(x: i32, lo: i32, hi: i32) -> i32
+    requires { lo <= hi }
+    ensures in_range { lo <= result && result <= hi }
+    ensures identity { lo <= x && x <= hi ==> result == x }
+{
+    if x < lo { lo } else if x > hi { hi } else { x }
+}

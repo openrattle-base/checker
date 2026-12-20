@@ -1,0 +1,19 @@
+// Euclid's algorithm, with a loop invariant that is checked on every iteration.
+// `invariant` is an OpenRattle extension: Rattle keeps invariants in proofs/Invariants.antt.
+#[total]
+pub fn gcd(a: u32, b: u32) -> u32
+    requires { a > 0 || b > 0 }
+    ensures divides_a { a % result == 0 }
+    ensures divides_b { b % result == 0 }
+{
+    let mut x: u32 = a;
+    let mut y: u32 = b;
+    while y != 0
+        invariant { x > 0 || y > 0 }
+    {
+        let r: u32 = x % y;
+        x = y;
+        y = r;
+    }
+    x
+}

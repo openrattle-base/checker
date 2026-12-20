@@ -1,0 +1,9 @@
+// Both parameters are u8, so the checker enumerates all 65,536 inputs.
+// The contract adds in unbounded integers; the code must not overflow.
+#[total]
+pub fn saturating_add(a: u8, b: u8) -> u8
+    ensures { result == min(a + b, 255) }
+{
+    let room: u8 = 255 - a;
+    if b > room { 255 } else { a + b }
+}

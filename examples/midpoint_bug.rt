@@ -1,0 +1,9 @@
+// The classic midpoint bug: lo + hi overflows for large inputs.
+// The checker finds a counterexample; the fix is lo + (hi - lo) / 2.
+#[total]
+pub fn midpoint(lo: u32, hi: u32) -> u32
+    requires { lo <= hi }
+    ensures { lo <= result && result <= hi }
+{
+    (lo + hi) / 2
+}

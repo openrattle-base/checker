@@ -1,0 +1,19 @@
+{
+  "name": "@openrattle/checker",
+  "version": "0.1.0",
+  "description": "L0 bounded contract checker and proof-receipt builder for the OpenRattle playground subset",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "bin": { "openrattle": "bin/openrattle.js" },
+  "files": ["src", "bin", "examples", "docs", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test",
+    "examples": "node bin/openrattle.js check examples/*.rt"
+  },
+  "repository": { "type": "git", "url": "git+https://github.com/openrattle-base/checker.git" },
+  "homepage": "https://github.com/openrattle-base/checker",
+  "dependencies": { "@noble/hashes": "^1.5.0" }
+}

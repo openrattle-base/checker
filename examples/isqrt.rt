@@ -1,0 +1,17 @@
+// Integer square root by binary search.
+#[total]
+pub fn isqrt(n: u32) -> u32
+    ensures lower { result * result <= n }
+    ensures upper { n < (result + 1) * (result + 1) }
+{
+    let mut lo: u64 = 0;
+    let mut hi: u64 = 65536;
+    let target: u64 = n as u64;
+    while hi - lo > 1
+        invariant { lo * lo <= n && n < hi * hi }
+    {
+        let mid: u64 = lo + (hi - lo) / 2;
+        if mid * mid <= target { lo = mid; } else { hi = mid; }
+    }
+    lo as u32
+}

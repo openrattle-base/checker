@@ -1,0 +1,17 @@
+// A caller has to establish the callee's requires, as in Rattle.
+// `slot` is only correct when called with index < len.
+#[total]
+pub fn slot(index: u16, len: u16) -> u16
+    requires { index < len }
+    ensures { result < len }
+{
+    index
+}
+
+#[total]
+pub fn wrap(i: u16, len: u16) -> u16
+    requires { len > 0 }
+    ensures { result < len }
+{
+    slot(i % len, len)
+}
